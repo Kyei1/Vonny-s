@@ -1,0 +1,70 @@
+version: '3.8'
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: vonnys_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: your_password_here
+      MYSQL_DATABASE: Vonnys_Stitches_DB
+      MYSQL_USER: vonnys_user
+      MYSQL_PASSWORD: vonnys_password
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./mysql-init:/docker-entrypoint-initdb.d
+    networks:
+      - vonnys_network
+    command: --default-authentication-plugin=mysql_native_password
+
+  backend:
+    build: .
+    container_name: vonnys_backend
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=development
+      - DB_HOST=mysql
+      - DB_PORT=3306
+      - DB_USER=vonnys_user
+      - DB_PASSWORD=vonnys_password
+      - DB_NAME=Vonnys_Stitches_DB
+      - DB_CHARSET=utf8mb4
+      - PORT=3000
+    volumes:
+      - ./logs:/app/logs
+      - .:/app
+      - /app/node_modules
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - vonnys_network
+    command: npm run dev
+
+  phpmyadmin:
+    image: phpmyadmin/phpmyadmin
+    container_name: vonnys_phpmyadmin
+    restart: unless-stopped
+    environment:
+      PMA_HOST: mysql
+      PMA_PORT: 3306
+      PMA_USER: root
+      PMA_PASSWORD: your_password_here
+    ports:
+      - "8080:80"
+    depends_on:
+      - mysql
+    networks:
+      - vonnys_network
+
+volumes:
+  mysql_data:
+    driver: local
+
+networks:
+  vonnys_network:
+    driver: bridge
